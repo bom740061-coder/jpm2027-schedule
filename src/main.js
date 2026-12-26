@@ -149,7 +149,6 @@ function renderDay(w, now) {
   const rh = routeHtml(selDay);
   $('dayRoute').innerHTML = rh ? '<div class="rt">이동 동선</div>' + rh : '';
   $('dayRoute').hidden = !rh;
-  $('dayRooms').innerHTML = rooms.map((r) => { const v = V[r.venue] || V.tbd; return '<span style="--c:' + v.c + '" data-id="' + esc(r.id) + '"><b>' + esc(r.title) + '</b> ' + hm(r.start) + '–' + hm(r.end) + (r.place ? ' · ' + esc(r.place) : '') + '</span>'; }).join('');
   /* 카드 목록 + 이동 시간 연결선 + 지금 표시 */
   let h = '', nowDone = !isToday;
   meets.forEach((m, i) => {
