@@ -39,6 +39,7 @@ function localStore() {
       enabled: false,
       canEdit: () => true,
       user: () => null,
+      displayName: () => '',
       async signIn() { throw new Error('로컬 모드에서는 로그인이 필요 없습니다.'); },
       async signInWithLink() { throw new Error('로컬 모드에서는 로그인이 필요 없습니다.'); },
       async updatePassword() {},
@@ -54,6 +55,7 @@ function supabaseStore() {
   let items = [];
   let session = null;
   let editor = false;
+  let editorName = '';
   const changeCbs = [];
   const authCbs = [];
 
@@ -64,9 +66,11 @@ function supabaseStore() {
     return items;
   }
   async function refreshEditor() {
+    editorName = '';
     if (!session) { editor = false; return; }
     const { data, error } = await sb.rpc('is_editor');
     editor = !error && data === true;
+    if (editor) { const { data: rows } = await sb.from('editors').select('name').limit(1); editorName = rows?.[0]?.name || ''; }
   }
   const notifyAuth = () => authCbs.forEach((f) => f({ user: session?.user || null, canEdit: editor }));
 
@@ -115,7 +119,12 @@ function supabaseStore() {
       enabled: true,
       canEdit: () => !!session && editor,
       user: () => session?.user || null,
-      async signIn(email, password) {
+      displayName: () => editorName || session?.user?.email || '',
+      /* 이름 → editors 표에서 계정 이메일을 찾아 비밀번호로 로그인 */
+      async signIn(name, password) {
+        const { data: email, error: e1 } = await sb.rpc('login_email', { p_name: name });
+        if (e1) throw e1;
+        if (!email) throw new Error('등록되지 않은 이름입니다. 관리자에게 편집자 등록을 요청하십시오.');
         const { error } = await sb.auth.signInWithPassword({ email, password });
         if (error) throw error;
       },

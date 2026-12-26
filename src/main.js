@@ -256,12 +256,12 @@ function applyLock() {
   $('authState').hidden = !u;
   $('signOut').hidden = !u;
   $('changePw').hidden = !u;
-  if (u) $('authState').textContent = (store.auth.canEdit() ? '편집자' : '읽기 전용') + ' · ' + u.email;
+  if (u) $('authState').textContent = (store.auth.canEdit() ? '편집자' : '읽기 전용') + ' · ' + store.auth.displayName();
 }
 $('lock').onclick = () => {
   if (locked && store.auth.enabled) {
-    if (!store.auth.user()) { $('l-err').textContent = ''; $('loginDlg').showModal(); $('l-email').focus(); return; }
-    if (!store.auth.canEdit()) { toast('이 계정(' + store.auth.user().email + ')은 편집자 목록에 없습니다. 관리자에게 등록을 요청하십시오.', true); return; }
+    if (!store.auth.user()) { $('l-err').textContent = ''; $('loginDlg').showModal(); $('l-name').focus(); return; }
+    if (!store.auth.canEdit()) { toast('이 계정은 편집자 목록에 없습니다. 관리자에게 등록을 요청하십시오.', true); return; }
   }
   locked = !locked; try { localStorage.setItem(LOCK_KEY, locked ? '1' : '0'); } catch (e) { /* ignore */ }
   applyLock();
@@ -269,21 +269,11 @@ $('lock').onclick = () => {
 $('signOut').onclick = async () => { await store.auth.signOut(); locked = true; applyLock(); toast('로그아웃했습니다.'); };
 $('l-cancel').onclick = () => $('loginDlg').close();
 $('loginForm').addEventListener('submit', async (e) => {
-  e.preventDefault(); const email = $('l-email').value.trim(), pw = $('l-pw').value; $('l-err').textContent = '';
-  if (!pw) { $('l-err').textContent = '비밀번호를 입력하거나, 아래 "이메일 링크로 로그인"을 누르십시오.'; return; }
-  $('l-send').disabled = true;
-  try { await store.auth.signIn(email, pw); $('loginDlg').close(); $('l-pw').value = ''; }
-  catch (err) { $('l-err').textContent = /invalid login credentials/i.test(err.message) ? '이메일 또는 비밀번호가 맞지 않습니다.' : (err.message || String(err)); }
+  e.preventDefault(); const name = $('l-name').value.trim(), pw = $('l-pw').value; $('l-err').textContent = ''; $('l-send').disabled = true;
+  try { await store.auth.signIn(name, pw); $('loginDlg').close(); $('l-pw').value = ''; }
+  catch (err) { $('l-err').textContent = /invalid login credentials/i.test(err.message) ? '비밀번호가 맞지 않습니다.' : (err.message || String(err)); }
   finally { $('l-send').disabled = false; }
 });
-$('l-link').onclick = async () => {
-  const email = $('l-email').value.trim(); $('l-err').textContent = '';
-  if (!email) { $('l-err').textContent = '이메일을 먼저 입력하십시오.'; return; }
-  $('l-link').disabled = true;
-  try { await store.auth.signInWithLink(email); $('loginDlg').close(); toast(email + ' 로 로그인 링크를 보냈습니다. 메일함을 확인하십시오.'); }
-  catch (err) { $('l-err').textContent = err.message || String(err); }
-  finally { $('l-link').disabled = false; }
-};
 $('changePw').onclick = () => { $('p-pw').value = ''; $('p-pw2').value = ''; $('p-err').textContent = ''; $('pwDlg').showModal(); $('p-pw').focus(); };
 $('p-cancel').onclick = () => $('pwDlg').close();
 $('pwForm').addEventListener('submit', async (e) => {
@@ -299,7 +289,7 @@ store.auth.onChange(({ canEdit }) => {
   const u = store.auth.user();
   if (u && !wasUser) {
     if (canEdit) { locked = false; try { localStorage.setItem(LOCK_KEY, '0'); } catch (e) { /* ignore */ } toast('로그인되었습니다. 편집할 수 있습니다.'); }
-    else toast('로그인은 되었지만 이 계정(' + u.email + ')은 편집자 목록에 없어 읽기만 가능합니다.', true);
+    else toast('로그인은 되었지만 이 계정은 편집자 목록에 없어 읽기만 가능합니다.', true);
   }
   wasUser = !!u; applyLock();
 });

@@ -112,12 +112,11 @@
 <dialog id="loginDlg">
   <form id="loginForm">
     <b class="full" style="font-size:15px;color:var(--ink)">편집하려면 로그인</b>
-    <p class="full hint" style="margin:0">등록된 편집자 계정으로 로그인하십시오. 한 번 로그인하면 이 브라우저에서는 계속 유지됩니다.</p>
-    <label class="full">이메일<input id="l-email" type="email" required autocomplete="username" placeholder="name@company.com"></label>
-    <label class="full">비밀번호<input id="l-pw" type="password" autocomplete="current-password"></label>
+    <p class="full hint" style="margin:0">등록된 편집자 이름과 비밀번호를 입력하십시오. 한 번 로그인하면 이 브라우저에서는 계속 유지됩니다.</p>
+    <label class="full">이름<input id="l-name" type="text" required autocomplete="username" placeholder="홍길동"></label>
+    <label class="full">비밀번호<input id="l-pw" type="password" required autocomplete="current-password"></label>
     <div class="err" id="l-err"></div>
     <div class="acts">
-      <button type="button" id="l-link" style="font-size:12px">비밀번호 대신 이메일 링크로 로그인</button>
       <span class="sp"></span>
       <button type="button" id="l-cancel">취소</button>
       <button type="submit" class="primary" id="l-send">로그인</button>

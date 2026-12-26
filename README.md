@@ -3,7 +3,7 @@
 JPM 2027(샌프란시스코) 미팅·회의실 일정표. 정적 웹앱(Vite) + Supabase(DB·인증·실시간 동기화) 구조입니다.
 
 - **읽기**: 링크를 아는 사람은 누구나 볼 수 있습니다.
-- **편집**: `editors` 표에 등록된 이메일로 로그인한 사람만 가능합니다. 이메일+비밀번호 로그인이 기본이고, 이메일 링크(매직 링크) 로그인도 됩니다. 한 번 로그인하면 그 브라우저에서는 계속 유지됩니다.
+- **편집**: 등록된 편집자만 가능합니다. 화면에서는 **이름 + 비밀번호**로 로그인하며(내부적으로는 `editors` 표에서 이름에 해당하는 계정을 찾아 Supabase Auth 로 로그인), 한 번 로그인하면 그 브라우저에서는 계속 유지됩니다.
 - **실시간**: 한 사람이 바꾸면 열려 있는 모든 브라우저에 즉시 반영됩니다.
 - Supabase 환경 변수가 없으면 **로컬 모드**(이 브라우저의 localStorage에만 저장)로 동작합니다.
 
@@ -23,11 +23,8 @@ tests/smoke.mjs            Playwright 스모크 테스트
 ## 1. Supabase 설정 (약 5분)
 
 1. https://supabase.com/dashboard 에서 **New project** (무료 플랜이면 충분).
-2. 왼쪽 메뉴 **SQL Editor** → `supabase/migrations/20261226000000_init.sql` 내용을 전부 붙여 넣고 **Run**.
-3. 같은 SQL Editor 에서 편집자 등록 (본인 이메일로 바꿔서):
-   ```sql
-   insert into public.editors (email, name) values ('you@example.com', '이름');
-   ```
+2. 왼쪽 메뉴 **SQL Editor** → `supabase/migrations/` 의 SQL 파일을 날짜 순서대로 각각 붙여 넣고 **Run**.
+3. 편집자 등록은 아래 "4. 운영" 의 방법대로.
 4. **Authentication → URL Configuration**:
    - *Site URL*: 배포될 주소 (예 `https://<깃허브아이디>.github.io/<저장소명>/`)
    - *Redirect URLs*: 위 주소와 로컬 개발용 `http://localhost:5173/**` 추가
@@ -64,9 +61,12 @@ Vercel 에서 저장소를 Import 하면 됩니다 (`vercel.json` 포함, `.env.
 ## 4. 운영
 
 - **편집자 추가**: 두 곳에 등록합니다.
-  1. Supabase **Authentication → Users → Add user → Create new user**: 이메일, 비밀번호(6자 이상) 입력, *Auto Confirm User* 체크.
-  2. SQL Editor 에서 `insert into public.editors (email) values ('이메일');` (또는 Table Editor 로 `editors` 표에 행 추가).
-  로그인한 사용자는 화면의 **비밀번호 변경** 버튼으로 직접 바꿀 수 있습니다.
+  1. Supabase **Authentication → Users → Add user → Create new user**: 이메일은 내부용 아무 주소(예 `gildong@jpm2027.local`), 비밀번호 6자 이상, *Auto Confirm User* 체크.
+  2. SQL Editor 에서 이름과 그 이메일을 연결:
+     ```sql
+     insert into public.editors (name, email) values ('홍길동', 'gildong@jpm2027.local');
+     ```
+  로그인한 사용자는 화면의 **비밀번호 변경** 버튼으로 직접 바꿀 수 있습니다. 이름은 편집자마다 달라야 합니다.
 - **편집자 삭제**: `editors` 표에서 행 삭제 (계정은 남아도 읽기만 됩니다).
 - **읽기도 로그인 필요하게**: 마이그레이션 SQL 의 `"schedule read"` 정책에서 `to anon, authenticated` → `to authenticated`.
 - **수정 이력**: 각 행의 `updated_at`, `updated_by` 로 마지막 수정자를 확인할 수 있습니다 (화면에서 일정 클릭 시 표시).

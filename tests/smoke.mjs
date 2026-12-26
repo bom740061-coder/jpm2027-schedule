@@ -31,10 +31,11 @@ try {
     { id: 'r1', type: 'room', day_idx: 1, start_min: 480, end_min: 570, title: 'Room 3-935', agenda: '', venue: 'hilton', place: 'Tower 3, 9th FL', person: '', note: '', updated_by: null, updated_at: '2026-12-26T00:00:00Z' },
   ];
   let restHits = 0;
-  await page.route('https://example.supabase.co/**', (r) => {
+  await page.route('https://*.supabase.co/**', (r) => {
     const u = r.request().url();
     if (u.includes('/rest/v1/schedule_items')) { restHits++; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) }); }
     if (u.includes('/rest/v1/rpc/is_editor')) return r.fulfill({ status: 200, contentType: 'application/json', body: 'false' });
+    if (u.includes('/rest/v1/rpc/login_email')) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r.request().postDataJSON()?.p_name === '홍길동' ? 'hong@jpm2027.local' : null) });
     if (u.includes('/auth/v1/token')) return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'invalid_grant', error_description: 'Invalid login credentials', code: 400, msg: 'Invalid login credentials' }) });
     if (u.includes('/auth/v1/')) return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     return r.fulfill({ status: 404, body: '' });
@@ -66,9 +67,11 @@ try {
     check(restHits >= 1, 'Supabase 모드: REST 조회 호출됨');
     await page.click('#lock');
     check(await page.isVisible('#loginDlg'), 'Supabase 모드: 잠금 해제 시 로그인 대화상자');
-    check(await page.isVisible('#l-pw'), 'Supabase 모드: 비밀번호 입력란 있음');
-    await page.fill('#l-email', 'a@b.c'); await page.fill('#l-pw', 'wrong'); await page.click('#l-send'); await page.waitForTimeout(500);
-    check(((await page.textContent('#l-err')) || '').length > 0, 'Supabase 모드: 잘못된 비밀번호 오류 표시');
+    check(await page.isVisible('#l-name') && await page.isVisible('#l-pw'), 'Supabase 모드: 이름/비밀번호 입력란 있음');
+    await page.fill('#l-name', '없는사람'); await page.fill('#l-pw', 'x'); await page.click('#l-send'); await page.waitForTimeout(500);
+    check(((await page.textContent('#l-err')) || '').includes('등록되지 않은 이름'), 'Supabase 모드: 미등록 이름 오류 표시');
+    await page.fill('#l-name', '홍길동'); await page.fill('#l-pw', 'wrong'); await page.click('#l-send'); await page.waitForTimeout(500);
+    check(((await page.textContent('#l-err')) || '').includes('비밀번호가 맞지 않습니다'), 'Supabase 모드: 잘못된 비밀번호 오류 표시');
   }
   check(await page.locator('#mapVenues svg').count() === 1 && await page.locator('#mapStay svg').count() === 1, '약도 2개 렌더');
   check(await page.locator('#list tr').count() > 2, '일정 표 렌더');
