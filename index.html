@@ -41,12 +41,14 @@
     <div class="daytabs" id="dayTabs" role="tablist"></div>
     <div id="dayNext"></div>
     <div id="dayRooms" class="dayrooms"></div>
+    <div id="dayRoute" class="routebox"></div>
     <div id="dayList" class="daylist"></div>
     <div class="hint" id="dayHint">카드를 누르면 상세 내용을 봅니다. 편집 잠금을 해제하면 카드를 눌러 수정하고, "+ 미팅 추가"로 이 날짜에 추가합니다.</div>
   </section>
   <div class="scroller" id="weekView"><div class="grid" id="grid"></div></div>
 
   <div class="below">
+    <details class="card full" open id="routeCard"><summary><h2>날짜별 이동 동선</h2></summary><div class="hint" style="margin-bottom:10px">미팅 순서대로 행사장(호텔) 단위의 이동 경로입니다. 숫자는 Google 지도 기준 도보 시간이고, 숙소에서 첫 행사장까지는 차량 기준입니다. 여유가 부족한 구간은 빨간색입니다.</div><div id="routeAll"></div></details>
     <details class="card full" open><summary><h2>일정 및 참석자</h2></summary><div class="tw"><table id="list"></table></div></details>
     <details class="card full" open>
       <summary><h2>행사장 지도 · 숙소 지도</h2></summary>

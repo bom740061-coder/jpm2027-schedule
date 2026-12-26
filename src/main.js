@@ -1,4 +1,4 @@
-import { START, END, PX, DOW, DAYS, JPM, TRIPS, VENUES, V, SH, SHORT, SEED, walk, LAND, STAY, MARKET } from './data.js';
+import { START, END, PX, DOW, DAYS, JPM, TRIPS, VENUES, V, SH, SHORT, SEED, walk, LAND, STAY, MARKET, DRIVE } from './data.js';
 import { createStore } from './store.js';
 
 const store = createStore();
@@ -24,7 +24,7 @@ function sfNow() {
 const VIEW_KEY = 'jpm2027-view', DAY_KEY = 'jpm2027-day';
 const isNarrow = () => window.matchMedia('(max-width: 760px)').matches;
 let view = (() => { try { const v = localStorage.getItem(VIEW_KEY); if (v === 'week' || v === 'day') return v; } catch (e) { /* ignore */ } return isNarrow() ? 'day' : 'week'; })();
-let selDay = (() => { const t = sfNow().dayIdx; if (t >= 0) return t; try { const v = +localStorage.getItem(DAY_KEY); if (v >= 0 && v < 9) return v; } catch (e) { /* ignore */ } return 1; })();
+let selDay = (() => { const t = sfNow().dayIdx; if (t >= 0) return t; try { const raw = localStorage.getItem(DAY_KEY); const v = raw == null ? NaN : +raw; if (v >= 0 && v < 9) return v; } catch (e) { /* ignore */ } return 1; })();
 const stripMeta = (list) => list.map(({ updatedBy, updatedAt, ...i }) => i);
 
 /* ---------- 알림 ---------- */
@@ -97,6 +97,7 @@ function render() {
   document.querySelectorAll('.col .nowline').forEach((e) => e.remove());
   if (now.dayIdx >= 0 && now.min >= START && now.min <= END) { const col = document.querySelector('.col[data-day="' + now.dayIdx + '"]'); if (col) col.insertAdjacentHTML('beforeend', '<div class="nowline" data-t="' + hm(now.min) + '" style="top:' + ((now.min - START) / 15) * PX + 'px"></div>'); }
   renderDay(w, now);
+  renderRoutes();
   renderList(w);
   drawMaps();
   const n = Object.keys(w).length, nm = items.filter((i) => i.type === 'meet').length, nr = items.filter((i) => i.type === 'room').length;
@@ -104,6 +105,31 @@ function render() {
     + (n ? '<span class="pill warn">확인이 필요한 일정 ' + n + '건</span>' : '<span class="pill ok">시간 겹침과 이동 시간 문제 없음</span>')
     + (store.mode === 'supabase' ? '<span class="pill ok live">실시간 공유 중</span>' : '<span class="pill ok">이 브라우저에만 저장 (로컬 모드)</span>');
 }
+/* ---------- 이동 동선 ---------- */
+const VN = (id) => SH[id] || (V[id] || V.tbd).name;
+function routeForDay(d) {
+  const ms = items.filter((it) => it.type === 'meet' && it.day === d).sort((a, b) => a.start - b.start || a.end - b.end);
+  const stops = [];
+  ms.forEach((m) => { const last = stops[stops.length - 1]; if (last && last.venue === m.venue) { last.end = Math.max(last.end, m.end); last.titles.push(m.title); } else stops.push({ venue: m.venue, start: m.start, end: m.end, titles: [m.title], place: m.place }); });
+  return stops;
+}
+function routeHtml(d) {
+  const stops = routeForDay(d); if (!stops.length) return '';
+  let h = '<div class="route">';
+  const first = stops[0], drive = DRIVE[first.venue];
+  if (drive && first.venue !== 'alex') h += '<span class="stop stay" style="--c:#7a8088"><span class="n">⌂</span><span><b>숙소</b><small>Daly City</small></span></span><span class="leg">차량 ' + drive + '분</span>';
+  stops.forEach((st, i) => {
+    const v = V[st.venue] || V.tbd;
+    if (i > 0) { const p = stops[i - 1], need = walk(p.venue, st.venue), gap = st.start - p.end;
+      h += '<span class="leg' + (gap < 0 || (need != null && need > gap) ? ' bad' : '') + '">' + (need == null ? '이동' : (need === 0 ? '같은 건물' : '도보 ' + need + '분')) + (gap < 0 ? ' · 겹침' : ' · 여유 ' + gap + '분') + '</span>'; }
+    h += '<span class="stop" style="--c:' + v.c + '" title="' + esc(st.titles.join(', ')) + '"><span class="n">' + (i + 1) + '</span><span><b>' + esc(VN(st.venue)) + '</b><small>' + hm(st.start) + '–' + hm(st.end) + ' · ' + esc(st.titles.join(', ')) + '</small></span></span>';
+  });
+  return h + '</div>';
+}
+function renderRoutes() {
+  $('routeAll').innerHTML = DAYS.map((d, i) => { const r = routeHtml(i); if (!r) return ''; return '<div class="routeday"><div class="d">' + dayLabel(i) + (JPM.includes(i) ? '<small>JPM</small>' : '') + '</div>' + r + '</div>'; }).join('') || '<div class="none">등록된 미팅이 없습니다.</div>';
+}
+
 /* ---------- 일간 보기 ---------- */
 function renderDay(w, now) {
   const isToday = now.dayIdx === selDay;
@@ -120,6 +146,9 @@ function renderDay(w, now) {
     else if (meets.length) nx = '<div class="daynext"><div class="lab">오늘 일정 끝</div><b>남은 미팅이 없습니다</b></div>';
   }
   $('dayNext').innerHTML = nx;
+  const rh = routeHtml(selDay);
+  $('dayRoute').innerHTML = rh ? '<div class="rt">이동 동선</div>' + rh : '';
+  $('dayRoute').hidden = !rh;
   $('dayRooms').innerHTML = rooms.map((r) => { const v = V[r.venue] || V.tbd; return '<span style="--c:' + v.c + '" data-id="' + esc(r.id) + '"><b>' + esc(r.title) + '</b> ' + hm(r.start) + '–' + hm(r.end) + (r.place ? ' · ' + esc(r.place) : '') + '</span>'; }).join('');
   /* 카드 목록 + 이동 시간 연결선 + 지금 표시 */
   let h = '', nowDone = !isToday;
@@ -277,7 +306,7 @@ $('v-close').onclick = () => $('viewDlg').close();
 function drawMap(id, b, o) {
   const W = 520, k = Math.cos(((b.s + b.n) / 2) * Math.PI / 180), sc = W / ((b.e - b.w) * k), H = Math.round((b.n - b.s) * sc);
   const X = (lng) => ((lng - b.w) * k * sc).toFixed(1), Y = (lat) => ((b.n - lat) * sc).toFixed(1), P = (a) => X(a[1]) + ',' + Y(a[0]);
-  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.alt) + '"><polygon class="land" points="' + LAND.map(P).join(' ') + '"/>';
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.alt) + '"><defs><marker id="arr-' + id + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker></defs><polygon class="land" points="' + LAND.map(P).join(' ') + '"/>';
   (o.roads || []).forEach((r) => { s += '<polyline class="road" points="' + r.map(P).join(' ') + '"/>'; });
   (o.arcs || []).forEach((a) => {
     const x1 = +X(a.a[1]), y1 = +Y(a.a[0]), x2 = +X(a.b[1]), y2 = +Y(a.b[0]), dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, g = a.bulge < 0 ? -1 : 1, px = (dy / L) * g, py = (-dx / L) * g, off = Math.abs(a.bulge) * L;
@@ -285,19 +314,28 @@ function drawMap(id, b, o) {
     s += '<path class="arc" d="M' + x1 + ' ' + y1 + ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + x2 + ' ' + y2 + '"/><text class="arcl" x="' + mx.toFixed(1) + '" y="' + my.toFixed(1) + '" text-anchor="' + (a.anchor || 'middle') + '">' + esc(a.t) + '</text>';
   });
   (o.texts || []).forEach((t) => { s += '<text class="' + (t.cls || 'geo') + '" x="' + X(t.lng) + '" y="' + Y(t.lat) + '"' + (t.rot ? ' transform="rotate(' + t.rot + ' ' + X(t.lng) + ' ' + Y(t.lat) + ')"' : '') + ' text-anchor="' + (t.anchor || 'middle') + '">' + esc(t.t) + '</text>'; });
+  if (o.route && o.route.length > 1) {
+    const pts = o.route.map((r) => [+X(r.lng), +Y(r.lat)]);
+    s += '<polyline class="rline" points="' + pts.map((q) => q.join(',')).join(' ') + '" marker-end="url(#arr-' + id + ')"/>';
+  }
   o.pins.forEach((p) => {
     const x = +X(p.lng), y = +Y(p.lat), z = p.size || 8;
     s += '<polygon class="pin" points="' + (x - z) + ',' + (y - z * 1.7) + ' ' + (x + z) + ',' + (y - z * 1.7) + ' ' + x + ',' + y + '"/>';
     if (p.label) s += '<text class="pl" x="' + (p.left ? x - z - 4 : x + z + 4) + '" y="' + (y - z * 1.7 + 10) + '" text-anchor="' + (p.left ? 'end' : 'start') + '">' + esc(p.label) + '</text>';
     if (p.sub) s += '<text class="sub" x="' + (p.left ? x - z - 4 : x + z + 4) + '" y="' + (y - z * 1.7 + 24) + '" text-anchor="' + (p.left ? 'end' : 'start') + '">' + esc(p.sub) + '</text>';
   });
+  if (o.route && o.route.length > 1) o.route.forEach((r, i) => { const x = +X(r.lng), y = +Y(r.lat) - 9; s += '<circle class="rnum" cx="' + x + '" cy="' + y + '" r="7.5"/><text class="rnumt" x="' + x + '" y="' + (y + 3.5) + '">' + (i + 1) + '</text>'; });
   $(id).innerHTML = s + '</svg>';
 }
 function drawMaps() {
+  const cap = document.querySelector('#mapVenues')?.closest('figure')?.querySelector('figcaption');
+  if (cap && !cap.dataset.base) cap.dataset.base = cap.textContent;
+  if (cap) cap.textContent = cap.dataset.base + ' 파란 실선과 번호는 ' + dayLabel(selDay) + ' 이동 동선입니다.';
   const co = (ids) => { const n = []; items.filter((i) => i.type === 'meet' && ids.includes(i.venue)).sort((a, b) => a.day - b.day || a.start - b.start).forEach((i) => { if (i.title && !n.includes(i.title)) n.push(i.title); }); return n.length ? '(' + n.join(', ') + ')' : ''; };
   const hp = [V.hilton.lat, V.hilton.lng], arc = (id, bulge, anchor) => ({ a: hp, b: [V[id].lat, V[id].lng], bulge, anchor, t: '도보 ' + walk('hilton', id) + '분' });
+  const rstops = routeForDay(selDay).filter((st) => V[st.venue] && V[st.venue].lat != null).map((st) => ({ lat: V[st.venue].lat, lng: V[st.venue].lng }));
   drawMap('mapVenues', { w: -122.426, e: -122.386, s: 37.7785, n: 37.8005 }, {
-    alt: '샌프란시스코 도심 행사장 약도', roads: [MARKET],
+    alt: '샌프란시스코 도심 행사장 약도', roads: [MARKET], route: rstops,
     texts: [{ t: 'Market St', lat: 37.7806, lng: -122.4138, rot: -45 }, { t: 'Ferry Building', lat: 37.7968, lng: -122.3975, anchor: 'end' }, { t: 'San Francisco Bay', lat: 37.7985, lng: -122.3915, cls: 'sea' }],
     arcs: [arc('intercon', -0.25, 'end'), arc('palace', 0.25, 'middle'), arc('hyatt', -0.3, 'end'), arc('marriott', 0.08, 'middle')],
     pins: [{ lat: V.hilton.lat, lng: V.hilton.lng, label: 'Hilton / Cityscape', left: true, sub: co(['hilton', 'cityscape']) }, { lat: V.intercon.lat, lng: V.intercon.lng, label: 'InterContinental', sub: co(['intercon']) }, { lat: V.palace.lat, lng: V.palace.lng, label: 'Palace Hotel', sub: co(['palace']) }, { lat: V.hyatt.lat, lng: V.hyatt.lng, label: 'Grand Hyatt', left: true, sub: co(['hyatt']) }, { lat: V.marriott.lat, lng: V.marriott.lng, label: 'Marriott Marquis', sub: co(['marriott']) }, { lat: V.parc55.lat, lng: V.parc55.lng, size: 6, label: 'Parc 55', sub: co(['parc55']) }],

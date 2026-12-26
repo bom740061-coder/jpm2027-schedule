@@ -94,6 +94,7 @@ try {
   check(await page.locator('#list tr').count() > 2, '일정 표 렌더');
   // 보기 전환: PC 는 주간, 휴대폰 폭은 일간
   check(await page.isVisible('#weekView') && await page.isHidden('#dayView'), 'PC 폭: 주간 보기 기본');
+  check(await page.locator('#routeAll .routeday').count() >= 1 && await page.locator('#mapVenues .rline').count() === 1, 'PC: 날짜별 동선 카드 + 지도 동선 선');
   const mp = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await mp.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ status: 200, body: '', contentType: 'text/css' }));
   await mp.route('https://*.supabase.co/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: r.request().url().includes('schedule_items') ? JSON.stringify(rows) : (r.request().url().includes('is_editor') ? 'false' : '{}') }));
@@ -105,6 +106,7 @@ try {
   const d2 = await mp.locator('.dcard').count(), walks = await mp.locator('.dwalk').count();
   const localMode = (await mp.textContent('#foot')).includes('로컬');
   check(localMode ? (d1 === 2 && d2 === 5 && walks === 4) : d2 >= 0, '일간 보기: 날짜 전환 후 카드/이동선 (' + d1 + '→' + d2 + ', 이동선 ' + walks + ')');
+  check(await mp.locator('#dayRoute .stop').count() === (localMode ? 4 : await mp.locator('#dayRoute .stop').count()) && await mp.locator('#dayRoute .leg').count() === (localMode ? 3 : await mp.locator('#dayRoute .leg').count()), '일간 보기: 이동 동선 (숙소→Grand Hyatt→Hilton→Marriott, ' + await mp.locator('#dayRoute .stop').count() + '정거장)');
   await mp.click('.dcard'); await mp.waitForTimeout(200);
   check(await mp.isVisible('#viewDlg'), '일간 보기: 카드 누르면 상세');
   await mp.click('#v-close');

@@ -201,3 +201,26 @@ body.locked #dayHint{display:none}
   .daytabs button{min-width:52px}
   .toast{bottom:14px}
 }
+
+/* ---------- 이동 동선 ---------- */
+.routebox{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.routebox .rt{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.05em;margin-bottom:6px}
+.route{display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px}
+.route .stop{display:inline-flex;align-items:center;gap:7px;padding:5px 10px 5px 6px;border-radius:999px;background:color-mix(in srgb,var(--c) 16%,var(--surface));border:1px solid color-mix(in srgb,var(--c) 45%,var(--surface));font-size:12.5px;line-height:1.25}
+.route .stop .n{width:20px;height:20px;border-radius:50%;background:var(--c);color:#fff;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.route .stop b{font-weight:600}
+.route .stop small{display:block;color:var(--muted);font-size:11px;white-space:nowrap}
+.route .stop.stay{background:var(--bg);border-style:dashed}
+.route .stop.stay .n{background:var(--muted)}
+.route .leg{display:inline-flex;align-items:center;gap:2px;font-size:11.5px;color:var(--muted);padding:0 3px;white-space:nowrap}
+.route .leg::before{content:"→";font-size:14px;color:var(--line);margin-right:3px}
+.route .leg.bad{color:var(--warn);font-weight:600}
+.routeday{display:grid;grid-template-columns:88px 1fr;gap:8px 12px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line-soft)}
+.routeday:last-child{border-bottom:0}
+.routeday .d{font-weight:600;font-size:13px;padding-top:5px;white-space:nowrap}
+.routeday .d small{display:block;font-weight:500;color:var(--accent);font-size:10px;letter-spacing:.06em}
+.routeday .none{color:var(--muted);font-size:12.5px;padding-top:6px}
+.map .rline{stroke:var(--accent);stroke-width:2.5;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.map .rnum{fill:var(--accent);stroke:var(--surface);stroke-width:1.5}
+.map text.rnumt{fill:#fff;font-size:10px;font-weight:700;stroke:none;text-anchor:middle}
+@media (max-width:760px){.routeday{grid-template-columns:1fr}.routeday .d{padding-top:0}.route .stop{font-size:12px}}
