@@ -1,7 +1,9 @@
 # JPM 2027 일정표 · 작업 규칙
 
 ## 프로젝트
-- 정적 웹앱(Vite, `src/`) + Supabase(DB·인증·실시간). 배포는 GitHub Pages(`main` 푸시 → `gh-pages` 자동).
+- 정적 웹앱(Vite, `src/`) + Supabase(DB·인증·실시간).
+- 배포: 공식 주소는 Vercel `https://jpm2027-nu.vercel.app/` (`main` 푸시 시 자동). GitHub Pages(`gh-pages` 자동)도 같은 코드로 유지.
+- PC 는 주간 그리드, 휴대폰 폭(≤760px)은 일간 보기가 기본. 두 보기 모두 깨지지 않게 유지한다.
 - Supabase 프로젝트 ref: `zzyetpdtbibritprmpge` (이 프로젝트만 다룬다. 다른 프로젝트는 건드리지 않는다.)
 - 항상 한국어로 답한다.
 
