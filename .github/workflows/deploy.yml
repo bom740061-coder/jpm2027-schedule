@@ -27,12 +27,12 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          # 저장소 Settings > Secrets and variables > Actions 에 등록
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          # Supabase URL/anon 키는 .env.production (공개 키) 에서 읽습니다.
           # 프로젝트 페이지(https://<user>.github.io/<repo>/)용 하위 경로
           VITE_BASE: /${{ github.event.repository.name }}/
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
