@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JPM 2027 일정표</title>
+<meta name="description" content="JPM 2027 (San Francisco) 미팅·회의실 일정표">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f4e8c'/%3E%3Ctext x='16' y='22' font-size='16' font-family='sans-serif' font-weight='700' text-anchor='middle' fill='white'%3EJP%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body class="locked">
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>JPM 2027 일정표</h1>
+      <div class="sub">San Francisco, USA · 2027년 1월 10일(일) – 18일(월) · 현지 시각 기준</div>
+    </div>
+    <div class="tools">
+      <span id="authState" class="pill ok" hidden></span>
+      <button id="lock">편집 잠금 해제</button>
+      <button id="signOut" hidden>로그아웃</button>
+      <button class="primary" id="addMeet">+ 미팅 추가</button>
+      <button id="addRoom">+ 회의실 예약 추가</button>
+      <button id="undo" disabled>되돌리기</button>
+      <button id="copy">표로 복사</button>
+      <button id="reset" class="danger">처음 상태로</button>
+      <div id="trash" class="trash" title="블록을 여기로 끌어다 놓으면 삭제됩니다">여기로 끌면 삭제</div>
+    </div>
+  </div>
+
+  <div class="status" id="status"><span class="pill ok">불러오는 중…</span></div>
+  <div class="legend" id="legend"></div>
+  <div class="hint" id="editHint">블록을 끌어서 날짜와 시간을 옮기고, 아래쪽 가장자리를 끌어 길이를 조절합니다. 블록을 누르면 내용을 수정하고, 빈 칸을 두 번 누르면 미팅을 추가합니다. 회의실 예약은 색 띠로 표시되며, 띠의 이름표를 누르면 수정합니다. 15분 단위로 맞춰집니다.</div>
+
+  <div class="scroller"><div class="grid" id="grid"></div></div>
+
+  <div class="below">
+    <div class="card full"><h2>일정 및 참석자</h2><div class="tw"><table id="list"></table></div></div>
+    <div class="card full">
+      <h2>행사장 지도 · 숙소 지도</h2>
+      <div class="maps2">
+        <figure class="map"><div id="mapVenues"></div><figcaption>▼ 행사장 대략 위치 (약도, 위쪽이 북쪽). Cityscape는 Hilton 46층이라 한 지점으로 표시했습니다. 빨간 점선은 Hilton 기준 도보 시간, 괄호는 그 장소에서 잡힌 미팅입니다.</figcaption></figure>
+        <figure class="map"><div id="mapStay"></div><figcaption>▼ 숙소와 행사장 대략 위치 (약도, 위쪽이 북쪽). 숙소 위치는 주소 기준 추정치이며, 빨간 점선은 실제 경로가 아니라 숙소와 Hilton을 이은 표시선이며, 시간은 아래 표의 Google 지도 조회값(한산한 시간대)입니다.</figcaption></figure>
+      </div>
+    </div>
+    <div class="card">
+      <h2>행사장</h2>
+      <ul class="venues" id="venues"></ul>
+      <h2>행사장 간 도보 시간 (분, Google 지도 기준)</h2>
+      <div class="tw"><table class="matrix" id="matrix"></table></div>
+      <div class="hint" style="margin-top:8px">Google 지도 도보 경로 기준입니다(2026-12-07 조회). Hilton과 Cityscape는 같은 건물이라 층간 이동 5분으로 잡았습니다. 20분을 넘는 구간은 차량 이동을 권합니다.</div>
+    </div>
+    <div class="card">
+      <h2>숙소</h2>
+      <div class="tw"><table>
+        <tr><th>숙소</th><th>주소</th><th>체크인</th><th>체크아웃</th><th>지도</th></tr>
+        <tr><td><b>Home in Daly City</b><br>호스트 Taylor</td><td>970 Hillside Boulevard, #A<br>Daly City, CA 94014</td><td class="n">1/8 (금) 16:00</td><td class="n">1/14 (목) 10:00</td><td><a href="https://www.google.com/maps/search/?api=1&query=970+Hillside+Boulevard+Daly+City+CA+94014" target="_blank" rel="noopener">지도</a></td></tr>
+      </table></div>
+      <h2 style="margin-top:16px">숙소에서 행사장까지 (차량, Google 지도 기준)</h2>
+      <div class="hint" style="margin-bottom:8px">2026-12-07 조회 시점(현지 일요일 심야, 한산한 시간대)의 값입니다. 출근 시간대에는 더 걸릴 수 있으니 출발 전 경로 링크로 다시 확인하십시오.</div>
+      <div class="tw"><table>
+        <tr><th>행사장</th><th>소요 시간</th><th>거리</th><th>경로</th></tr>
+        <tr><td><b>Hilton SF Union Square / Cityscape</b></td><td class="n">18분</td><td class="n">10.4마일 (16.7km)</td><td><a href="https://www.google.com/maps/dir/?api=1&amp;origin=970+Hillside+Blvd+Daly+City+CA+94014&amp;destination=Hilton+San+Francisco+Union+Square&amp;travelmode=driving" target="_blank" rel="noopener">경로</a></td></tr>
+        <tr><td><b>InterContinental San Francisco</b></td><td class="n">16분</td><td class="n">10.6마일 (17.1km)</td><td><a href="https://www.google.com/maps/dir/?api=1&amp;origin=970+Hillside+Blvd+Daly+City+CA+94014&amp;destination=InterContinental+San+Francisco+888+Howard+St&amp;travelmode=driving" target="_blank" rel="noopener">경로</a></td></tr>
+        <tr><td><b>Palace Hotel</b></td><td class="n">17분</td><td class="n">10.7마일 (17.2km)</td><td><a href="https://www.google.com/maps/dir/?api=1&amp;origin=970+Hillside+Blvd+Daly+City+CA+94014&amp;destination=Palace+Hotel+2+New+Montgomery+St+San+Francisco&amp;travelmode=driving" target="_blank" rel="noopener">경로</a></td></tr>
+        <tr><td><b>Grand Hyatt SF Union Square</b><br><small style="color:var(--muted)">2026-12-14 조회, 현지 일요일 오후 교통 반영</small></td><td class="n">28분</td><td class="n">11.4마일 (18.3km)</td><td><a href="https://www.google.com/maps/dir/?api=1&amp;origin=970+Hillside+Blvd+Daly+City+CA+94014&amp;destination=Grand+Hyatt+San+Francisco+345+Stockton+St&amp;travelmode=driving" target="_blank" rel="noopener">경로</a></td></tr>
+        <tr><td><b>San Francisco Marriott Marquis</b><br><small style="color:var(--muted)">2026-12-15 조회, 현지 월요일 오후 교통 반영</small></td><td class="n">29분</td><td class="n">10.8마일 (17.4km)</td><td><a href="https://www.google.com/maps/dir/?api=1&amp;origin=970+Hillside+Blvd+Daly+City+CA+94014&amp;destination=San+Francisco+Marriott+Marquis+780+Mission+St&amp;travelmode=driving" target="_blank" rel="noopener">경로</a></td></tr>
+      </table></div>
+    </div>
+  </div>
+  <footer class="foot" id="foot"></footer>
+</div>
+
+<dialog id="dlg">
+  <form id="form">
+    <div class="acts" style="align-items:center"><b id="f-head" style="font-size:15px;color:var(--ink)">일정 수정</b><span class="sp"></span><button type="button" class="danger" id="f-del">이 일정 삭제</button></div>
+    <label>구분<select id="f-type"><option value="meet">미팅</option><option value="room">회의실 예약</option></select></label>
+    <label>날짜<select id="f-day"></select></label>
+    <label class="full">제목<input id="f-title" required maxlength="60"></label>
+    <label class="full">Agenda<input id="f-agenda" maxlength="160"></label>
+    <label>시작<input id="f-start" type="time" step="900" required></label>
+    <label>종료<input id="f-end" type="time" step="900" required></label>
+    <label class="full">행사장<select id="f-venue"></select></label>
+    <label>세부 장소 (층, 호실)<input id="f-place" maxlength="80"></label>
+    <label>상대 담당자<input id="f-person" maxlength="60"></label>
+    <label class="full">참석자 / 메모<textarea id="f-note" rows="6" maxlength="1500"></textarea></label>
+    <div class="err" id="f-err"></div>
+    <div class="acts">
+      <span class="sp"></span>
+      <button type="button" id="f-cancel">취소</button>
+      <button type="submit" class="primary" id="f-save">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="viewDlg">
+  <h2 id="v-title"></h2>
+  <div id="v-body" style="font-size:13.5px;line-height:1.6"></div>
+  <div class="acts" style="display:flex;margin-top:12px"><span class="sp"></span><button id="v-close">닫기</button></div>
+</dialog>
+
+<dialog id="copyDlg">
+  <h2>아래 내용을 복사해 엑셀에 붙여 넣으십시오</h2>
+  <textarea id="copyBox" readonly></textarea>
+  <div class="acts" style="display:flex;margin-top:10px"><span class="sp"></span><button id="copyClose">닫기</button></div>
+</dialog>
+
+<dialog id="loginDlg">
+  <form id="loginForm">
+    <b class="full" style="font-size:15px;color:var(--ink)">편집하려면 로그인</b>
+    <p class="full hint" style="margin:0">등록된 편집자 이메일을 입력하면 로그인 링크를 메일로 보내 드립니다. 링크를 누르면 이 페이지로 돌아오며 편집이 가능해집니다.</p>
+    <label class="full">이메일<input id="l-email" type="email" required autocomplete="email" placeholder="name@company.com"></label>
+    <div class="err" id="l-err"></div>
+    <div class="acts">
+      <span class="sp"></span>
+      <button type="button" id="l-cancel">취소</button>
+      <button type="submit" class="primary" id="l-send">로그인 링크 보내기</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

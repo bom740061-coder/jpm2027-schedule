@@ -1,0 +1,77 @@
+/* 빌드 결과를 Playwright 로 띄워 로컬 모드와 Supabase 모드(네트워크 모킹)를 점검합니다.
+   실행: npm run build && npm test */
+import { chromium } from 'playwright';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { join, extname } from 'node:path';
+
+const root = new URL('../dist/', import.meta.url).pathname;
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const srv = createServer(async (req, res) => {
+  const p = req.url.split('?')[0];
+  try { const f = join(root, p === '/' ? 'index.html' : p); const b = await readFile(f); res.writeHead(200, { 'content-type': mime[extname(f)] || 'application/octet-stream' }); res.end(b); }
+  catch { res.writeHead(404); res.end(); }
+});
+await new Promise((r) => srv.listen(0, r));
+const base = 'http://127.0.0.1:' + srv.address().port;
+const browser = await chromium.launch();
+let failed = 0;
+const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) failed++; };
+
+try {
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ status: 200, body: '', contentType: 'text/css' }));
+
+  // Supabase REST 모킹 (fetch 는 모킹하고, realtime websocket 은 실패해도 무방)
+  const rows = [
+    { id: 's1', type: 'meet', day_idx: 0, start_min: 930, end_min: 960, title: 'Santen (Yafo)', agenda: 'RZ-004', venue: 'intercon', place: 'Ballroom Table 2', person: 'Rocky Kuroki', note: '참석자:\n• Rocky Kuroki', updated_by: null, updated_at: '2026-12-26T00:00:00Z' },
+    { id: 'r1', type: 'room', day_idx: 1, start_min: 480, end_min: 570, title: 'Room 3-935', agenda: '', venue: 'hilton', place: 'Tower 3, 9th FL', person: '', note: '', updated_by: null, updated_at: '2026-12-26T00:00:00Z' },
+  ];
+  let restHits = 0;
+  await page.route('https://example.supabase.co/**', (r) => {
+    const u = r.request().url();
+    if (u.includes('/rest/v1/schedule_items')) { restHits++; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) }); }
+    if (u.includes('/rest/v1/rpc/is_editor')) return r.fulfill({ status: 200, contentType: 'application/json', body: 'false' });
+    if (u.includes('/auth/v1/')) return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    return r.fulfill({ status: 404, body: '' });
+  });
+
+  await page.goto(base + '/');
+  await page.waitForSelector('#status .pill:not(:empty)');
+  await page.waitForTimeout(800);
+  const status = await page.textContent('#status');
+  const mode = await page.evaluate(() => document.getElementById('foot').textContent);
+  console.log('status:', status.trim());
+  if (mode.includes('로컬')) {
+    check(status.includes('미팅 12건'), '로컬 모드: 기본 일정 12건 표시');
+    check(status.includes('회의실 예약 2건'), '로컬 모드: 회의실 예약 2건 표시');
+    const blocks = await page.locator('.blk').count();
+    check(blocks === 14, '로컬 모드: 블록 14개 렌더 (' + blocks + ')');
+    // 편집 잠금 해제 → 미팅 추가 → 저장 → 새로고침 후 유지
+    await page.click('#lock');
+    await page.click('#addMeet');
+    await page.fill('#f-title', '스모크 테스트 미팅');
+    await page.click('#f-save');
+    await page.waitForTimeout(200);
+    check((await page.textContent('#status')).includes('미팅 13건'), '로컬 모드: 미팅 추가 후 13건');
+    await page.reload(); await page.waitForTimeout(500);
+    check((await page.textContent('#status')).includes('미팅 13건'), '로컬 모드: 새로고침 후 유지(localStorage)');
+    check((await page.textContent('#lock')).includes('잠그기'), '로컬 모드: 잠금 상태 유지');
+  } else {
+    check(status.includes('미팅 1건') && status.includes('실시간 공유 중'), 'Supabase 모드: 모킹 데이터 1건 + 실시간 표시');
+    check(restHits >= 1, 'Supabase 모드: REST 조회 호출됨');
+    await page.click('#lock');
+    check(await page.isVisible('#loginDlg'), 'Supabase 모드: 잠금 해제 시 로그인 대화상자');
+  }
+  check(await page.locator('#mapVenues svg').count() === 1 && await page.locator('#mapStay svg').count() === 1, '약도 2개 렌더');
+  check(await page.locator('#list tr').count() > 2, '일정 표 렌더');
+  await page.screenshot({ path: process.env.SHOT || '/tmp/jpm-smoke.png', fullPage: true });
+  const realErrors = errors.filter((e) => !/fonts\.|websocket|WebSocket|realtime|net::ERR/i.test(e));
+  check(realErrors.length === 0, '페이지 오류 없음' + (realErrors.length ? ': ' + realErrors.join(' | ') : ''));
+} finally {
+  await browser.close(); srv.close();
+}
+process.exit(failed ? 1 : 0);
