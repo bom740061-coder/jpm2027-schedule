@@ -3,7 +3,7 @@
 JPM 2027(샌프란시스코) 미팅·회의실 일정표. 정적 웹앱(Vite) + Supabase(DB·인증·실시간 동기화) 구조입니다.
 
 - **읽기**: 링크를 아는 사람은 누구나 볼 수 있습니다.
-- **편집**: `editors` 표에 등록된 이메일로 로그인(매직 링크)한 사람만 가능합니다.
+- **편집**: `editors` 표에 등록된 이메일로 로그인한 사람만 가능합니다. 이메일+비밀번호 로그인이 기본이고, 이메일 링크(매직 링크) 로그인도 됩니다. 한 번 로그인하면 그 브라우저에서는 계속 유지됩니다.
 - **실시간**: 한 사람이 바꾸면 열려 있는 모든 브라우저에 즉시 반영됩니다.
 - Supabase 환경 변수가 없으면 **로컬 모드**(이 브라우저의 localStorage에만 저장)로 동작합니다.
 
@@ -63,7 +63,11 @@ Vercel 에서 저장소를 Import 하면 됩니다 (`vercel.json` 포함, `.env.
 
 ## 4. 운영
 
-- **편집자 추가/삭제**: Supabase Table Editor 에서 `public.editors` 표를 수정.
+- **편집자 추가**: 두 곳에 등록합니다.
+  1. Supabase **Authentication → Users → Add user → Create new user**: 이메일, 비밀번호(6자 이상) 입력, *Auto Confirm User* 체크.
+  2. SQL Editor 에서 `insert into public.editors (email) values ('이메일');` (또는 Table Editor 로 `editors` 표에 행 추가).
+  로그인한 사용자는 화면의 **비밀번호 변경** 버튼으로 직접 바꿀 수 있습니다.
+- **편집자 삭제**: `editors` 표에서 행 삭제 (계정은 남아도 읽기만 됩니다).
 - **읽기도 로그인 필요하게**: 마이그레이션 SQL 의 `"schedule read"` 정책에서 `to anon, authenticated` → `to authenticated`.
 - **수정 이력**: 각 행의 `updated_at`, `updated_by` 로 마지막 수정자를 확인할 수 있습니다 (화면에서 일정 클릭 시 표시).
 - **행사장·기본 일정 변경**: `src/data.js` (화면) 와 SQL seed (DB) 를 함께 고칩니다. 이미 DB에 들어간 일정은 화면에서 직접 수정하면 됩니다.

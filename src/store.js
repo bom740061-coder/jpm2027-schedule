@@ -40,6 +40,8 @@ function localStore() {
       canEdit: () => true,
       user: () => null,
       async signIn() { throw new Error('로컬 모드에서는 로그인이 필요 없습니다.'); },
+      async signInWithLink() { throw new Error('로컬 모드에서는 로그인이 필요 없습니다.'); },
+      async updatePassword() {},
       async signOut() {},
       onChange() {},
     },
@@ -113,8 +115,16 @@ function supabaseStore() {
       enabled: true,
       canEdit: () => !!session && editor,
       user: () => session?.user || null,
-      async signIn(email) {
+      async signIn(email, password) {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+      },
+      async signInWithLink(email) {
         const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
+        if (error) throw error;
+      },
+      async updatePassword(password) {
+        const { error } = await sb.auth.updateUser({ password });
         if (error) throw error;
       },
       async signOut() { await sb.auth.signOut(); },

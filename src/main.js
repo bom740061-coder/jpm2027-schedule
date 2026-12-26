@@ -255,6 +255,7 @@ function applyLock() {
   const u = store.auth.user();
   $('authState').hidden = !u;
   $('signOut').hidden = !u;
+  $('changePw').hidden = !u;
   if (u) $('authState').textContent = (store.auth.canEdit() ? '편집자' : '읽기 전용') + ' · ' + u.email;
 }
 $('lock').onclick = () => {
@@ -268,19 +269,47 @@ $('lock').onclick = () => {
 $('signOut').onclick = async () => { await store.auth.signOut(); locked = true; applyLock(); toast('로그아웃했습니다.'); };
 $('l-cancel').onclick = () => $('loginDlg').close();
 $('loginForm').addEventListener('submit', async (e) => {
-  e.preventDefault(); const email = $('l-email').value.trim(); $('l-send').disabled = true; $('l-err').textContent = '';
-  try { await store.auth.signIn(email); $('loginDlg').close(); toast(email + ' 로 로그인 링크를 보냈습니다. 메일함을 확인하십시오.'); }
-  catch (err) { $('l-err').textContent = err.message || String(err); }
+  e.preventDefault(); const email = $('l-email').value.trim(), pw = $('l-pw').value; $('l-err').textContent = '';
+  if (!pw) { $('l-err').textContent = '비밀번호를 입력하거나, 아래 "이메일 링크로 로그인"을 누르십시오.'; return; }
+  $('l-send').disabled = true;
+  try { await store.auth.signIn(email, pw); $('loginDlg').close(); $('l-pw').value = ''; }
+  catch (err) { $('l-err').textContent = /invalid login credentials/i.test(err.message) ? '이메일 또는 비밀번호가 맞지 않습니다.' : (err.message || String(err)); }
   finally { $('l-send').disabled = false; }
 });
-store.auth.onChange(({ canEdit }) => { if (canEdit && store.auth.user()) toast('로그인되었습니다. 편집 잠금을 해제할 수 있습니다.'); applyLock(); });
+$('l-link').onclick = async () => {
+  const email = $('l-email').value.trim(); $('l-err').textContent = '';
+  if (!email) { $('l-err').textContent = '이메일을 먼저 입력하십시오.'; return; }
+  $('l-link').disabled = true;
+  try { await store.auth.signInWithLink(email); $('loginDlg').close(); toast(email + ' 로 로그인 링크를 보냈습니다. 메일함을 확인하십시오.'); }
+  catch (err) { $('l-err').textContent = err.message || String(err); }
+  finally { $('l-link').disabled = false; }
+};
+$('changePw').onclick = () => { $('p-pw').value = ''; $('p-pw2').value = ''; $('p-err').textContent = ''; $('pwDlg').showModal(); $('p-pw').focus(); };
+$('p-cancel').onclick = () => $('pwDlg').close();
+$('pwForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); const a = $('p-pw').value, b = $('p-pw2').value; $('p-err').textContent = '';
+  if (a !== b) { $('p-err').textContent = '두 비밀번호가 서로 다릅니다.'; return; }
+  $('p-save').disabled = true;
+  try { await store.auth.updatePassword(a); $('pwDlg').close(); toast('비밀번호를 변경했습니다.'); }
+  catch (err) { $('p-err').textContent = err.message || String(err); }
+  finally { $('p-save').disabled = false; }
+});
+let wasUser = false;
+store.auth.onChange(({ canEdit }) => {
+  const u = store.auth.user();
+  if (u && !wasUser) {
+    if (canEdit) { locked = false; try { localStorage.setItem(LOCK_KEY, '0'); } catch (e) { /* ignore */ } toast('로그인되었습니다. 편집할 수 있습니다.'); }
+    else toast('로그인은 되었지만 이 계정(' + u.email + ')은 편집자 목록에 없어 읽기만 가능합니다.', true);
+  }
+  wasUser = !!u; applyLock();
+});
 store.onChange((list) => { if (drag) return; items = list; render(); });
 
 /* ---------- 시작 ---------- */
 buildGrid(); renderStatic();
 try { locked = localStorage.getItem(LOCK_KEY) !== '0'; } catch (e) { /* ignore */ }
 $('foot').textContent = store.mode === 'supabase' ? '변경 사항은 Supabase에 저장되어 모든 사용자에게 실시간으로 반영됩니다.' : '로컬 모드: Supabase 환경 변수가 없어 이 브라우저에만 저장됩니다.';
-store.init().then((list) => { items = list; applyLock(); render(); }).catch((e) => {
+store.init().then((list) => { items = list; wasUser = !!store.auth.user(); applyLock(); render(); }).catch((e) => {
   console.error(e);
   $('status').innerHTML = '<span class="pill warn">데이터를 불러오지 못했습니다: ' + esc(e.message || e) + '</span>';
 });

@@ -21,6 +21,7 @@
     <div class="tools">
       <span id="authState" class="pill ok" hidden></span>
       <button id="lock">편집 잠금 해제</button>
+      <button id="changePw" hidden>비밀번호 변경</button>
       <button id="signOut" hidden>로그아웃</button>
       <button class="primary" id="addMeet">+ 미팅 추가</button>
       <button id="addRoom">+ 회의실 예약 추가</button>
@@ -111,13 +112,29 @@
 <dialog id="loginDlg">
   <form id="loginForm">
     <b class="full" style="font-size:15px;color:var(--ink)">편집하려면 로그인</b>
-    <p class="full hint" style="margin:0">등록된 편집자 이메일을 입력하면 로그인 링크를 메일로 보내 드립니다. 링크를 누르면 이 페이지로 돌아오며 편집이 가능해집니다.</p>
-    <label class="full">이메일<input id="l-email" type="email" required autocomplete="email" placeholder="name@company.com"></label>
+    <p class="full hint" style="margin:0">등록된 편집자 계정으로 로그인하십시오. 한 번 로그인하면 이 브라우저에서는 계속 유지됩니다.</p>
+    <label class="full">이메일<input id="l-email" type="email" required autocomplete="username" placeholder="name@company.com"></label>
+    <label class="full">비밀번호<input id="l-pw" type="password" autocomplete="current-password"></label>
     <div class="err" id="l-err"></div>
     <div class="acts">
+      <button type="button" id="l-link" style="font-size:12px">비밀번호 대신 이메일 링크로 로그인</button>
       <span class="sp"></span>
       <button type="button" id="l-cancel">취소</button>
-      <button type="submit" class="primary" id="l-send">로그인 링크 보내기</button>
+      <button type="submit" class="primary" id="l-send">로그인</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="pwDlg">
+  <form id="pwForm">
+    <b class="full" style="font-size:15px;color:var(--ink)">비밀번호 변경</b>
+    <label class="full">새 비밀번호 (6자 이상)<input id="p-pw" type="password" required minlength="6" autocomplete="new-password"></label>
+    <label class="full">새 비밀번호 확인<input id="p-pw2" type="password" required minlength="6" autocomplete="new-password"></label>
+    <div class="err" id="p-err"></div>
+    <div class="acts">
+      <span class="sp"></span>
+      <button type="button" id="p-cancel">취소</button>
+      <button type="submit" class="primary" id="p-save">변경</button>
     </div>
   </form>
 </dialog>

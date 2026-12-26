@@ -35,6 +35,7 @@ try {
     const u = r.request().url();
     if (u.includes('/rest/v1/schedule_items')) { restHits++; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) }); }
     if (u.includes('/rest/v1/rpc/is_editor')) return r.fulfill({ status: 200, contentType: 'application/json', body: 'false' });
+    if (u.includes('/auth/v1/token')) return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'invalid_grant', error_description: 'Invalid login credentials', code: 400, msg: 'Invalid login credentials' }) });
     if (u.includes('/auth/v1/')) return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     return r.fulfill({ status: 404, body: '' });
   });
@@ -65,11 +66,14 @@ try {
     check(restHits >= 1, 'Supabase 모드: REST 조회 호출됨');
     await page.click('#lock');
     check(await page.isVisible('#loginDlg'), 'Supabase 모드: 잠금 해제 시 로그인 대화상자');
+    check(await page.isVisible('#l-pw'), 'Supabase 모드: 비밀번호 입력란 있음');
+    await page.fill('#l-email', 'a@b.c'); await page.fill('#l-pw', 'wrong'); await page.click('#l-send'); await page.waitForTimeout(500);
+    check(((await page.textContent('#l-err')) || '').length > 0, 'Supabase 모드: 잘못된 비밀번호 오류 표시');
   }
   check(await page.locator('#mapVenues svg').count() === 1 && await page.locator('#mapStay svg').count() === 1, '약도 2개 렌더');
   check(await page.locator('#list tr').count() > 2, '일정 표 렌더');
   await page.screenshot({ path: process.env.SHOT || '/tmp/jpm-smoke.png', fullPage: true });
-  const realErrors = errors.filter((e) => !/fonts\.|websocket|WebSocket|realtime|net::ERR/i.test(e));
+  const realErrors = errors.filter((e) => !/fonts\.|websocket|WebSocket|realtime|net::ERR|status of 400/i.test(e));
   check(realErrors.length === 0, '페이지 오류 없음' + (realErrors.length ? ': ' + realErrors.join(' | ') : ''));
 } finally {
   await browser.close(); srv.close();
