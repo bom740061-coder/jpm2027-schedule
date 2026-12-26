@@ -47,18 +47,19 @@ npm run dev              # http://localhost:5173
 
 ## 3. 배포 (GitHub Pages)
 
-1. 이 폴더를 GitHub 저장소에 푸시합니다 (`main` 브랜치).
-2. 저장소 **Settings → Pages → Build and deployment → Source** 를 **GitHub Actions** 로 선택.
-3. **Settings → Secrets and variables → Actions → New repository secret** 로 두 개 등록:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
-4. `main` 에 푸시할 때마다 `.github/workflows/deploy.yml` 이 자동 빌드·배포합니다.
-   주소: `https://<깃허브아이디>.github.io/<저장소명>/`
+1. 이 폴더를 GitHub 저장소에 푸시합니다 (`main` 브랜치). 푸시할 때마다 `.github/workflows/deploy.yml` 이 빌드해서 `gh-pages` 브랜치에 올립니다.
+2. 저장소 **Settings → Pages → Build and deployment**: Source 는 **Deploy from a branch**, Branch 는 **gh-pages / (root)** 선택 후 Save. (최초 1회)
+3. Supabase 값은 저장소 루트의 `.env.production` 파일에 넣고 커밋합니다 (anon 키는 공개 키라 저장소에 넣어도 됩니다):
+   ```
+   VITE_SUPABASE_URL=https://xxxx.supabase.co
+   VITE_SUPABASE_ANON_KEY=eyJ...
+   ```
+4. 주소: `https://<깃허브아이디>.github.io/<저장소명>/`
 5. 이 주소를 Supabase **Authentication → URL Configuration** 의 Site URL / Redirect URLs 에 넣습니다.
 
 ### Vercel 로 배포할 경우
 
-Vercel 에서 저장소를 Import 하고 Environment Variables 에 위 두 값을 넣으면 됩니다 (`vercel.json` 포함). 이때 `VITE_BASE` 는 비워 둡니다.
+Vercel 에서 저장소를 Import 하면 됩니다 (`vercel.json` 포함, `.env.production` 의 값을 그대로 씁니다). `VITE_BASE` 는 비워 둡니다.
 
 ## 4. 운영
 
