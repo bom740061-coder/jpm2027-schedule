@@ -20,6 +20,7 @@
     </div>
     <div class="tools">
       <span id="authState" class="pill ok" hidden></span>
+      <div class="seg" id="viewSeg" role="tablist"><button type="button" data-v="week" role="tab">주간</button><button type="button" data-v="day" role="tab">일간</button></div>
       <button id="lock">편집 잠금 해제</button>
       <button id="changePw" hidden>비밀번호 변경</button>
       <button id="signOut" hidden>로그아웃</button>
@@ -36,26 +37,33 @@
   <div class="legend" id="legend"></div>
   <div class="hint" id="editHint">블록을 끌어서 날짜와 시간을 옮기고, 아래쪽 가장자리를 끌어 길이를 조절합니다. 블록을 누르면 내용을 수정하고, 빈 칸을 두 번 누르면 미팅을 추가합니다. 회의실 예약은 색 띠로 표시되며, 띠의 이름표를 누르면 수정합니다. 15분 단위로 맞춰집니다.</div>
 
-  <div class="scroller"><div class="grid" id="grid"></div></div>
+  <section id="dayView" class="dayview" hidden>
+    <div class="daytabs" id="dayTabs" role="tablist"></div>
+    <div id="dayNext"></div>
+    <div id="dayRooms" class="dayrooms"></div>
+    <div id="dayList" class="daylist"></div>
+    <div class="hint" id="dayHint">카드를 누르면 상세 내용을 봅니다. 편집 잠금을 해제하면 카드를 눌러 수정하고, "+ 미팅 추가"로 이 날짜에 추가합니다.</div>
+  </section>
+  <div class="scroller" id="weekView"><div class="grid" id="grid"></div></div>
 
   <div class="below">
-    <div class="card full"><h2>일정 및 참석자</h2><div class="tw"><table id="list"></table></div></div>
-    <div class="card full">
-      <h2>행사장 지도 · 숙소 지도</h2>
+    <details class="card full" open><summary><h2>일정 및 참석자</h2></summary><div class="tw"><table id="list"></table></div></details>
+    <details class="card full" open>
+      <summary><h2>행사장 지도 · 숙소 지도</h2></summary>
       <div class="maps2">
         <figure class="map"><div id="mapVenues"></div><figcaption>▼ 행사장 대략 위치 (약도, 위쪽이 북쪽). Cityscape는 Hilton 46층이라 한 지점으로 표시했습니다. 빨간 점선은 Hilton 기준 도보 시간, 괄호는 그 장소에서 잡힌 미팅입니다.</figcaption></figure>
         <figure class="map"><div id="mapStay"></div><figcaption>▼ 숙소와 행사장 대략 위치 (약도, 위쪽이 북쪽). 숙소 위치는 주소 기준 추정치이며, 빨간 점선은 실제 경로가 아니라 숙소와 Hilton을 이은 표시선이며, 시간은 아래 표의 Google 지도 조회값(한산한 시간대)입니다.</figcaption></figure>
       </div>
-    </div>
-    <div class="card">
-      <h2>행사장</h2>
+    </details>
+    <details class="card" open>
+      <summary><h2>행사장</h2></summary>
       <ul class="venues" id="venues"></ul>
       <h2>행사장 간 도보 시간 (분, Google 지도 기준)</h2>
       <div class="tw"><table class="matrix" id="matrix"></table></div>
       <div class="hint" style="margin-top:8px">Google 지도 도보 경로 기준입니다(2026-12-07 조회). Hilton과 Cityscape는 같은 건물이라 층간 이동 5분으로 잡았습니다. 20분을 넘는 구간은 차량 이동을 권합니다.</div>
-    </div>
-    <div class="card">
-      <h2>숙소</h2>
+    </details>
+    <details class="card" open>
+      <summary><h2>숙소</h2></summary>
       <div class="tw"><table>
         <tr><th>숙소</th><th>주소</th><th>체크인</th><th>체크아웃</th><th>지도</th></tr>
         <tr><td><b>Home in Daly City</b><br>호스트 Taylor</td><td>970 Hillside Boulevard, #A<br>Daly City, CA 94014</td><td class="n">1/8 (금) 16:00</td><td class="n">1/14 (목) 10:00</td><td><a href="https://www.google.com/maps/search/?api=1&query=970+Hillside+Boulevard+Daly+City+CA+94014" target="_blank" rel="noopener">지도</a></td></tr>
@@ -70,7 +78,7 @@
         <tr><td><b>Grand Hyatt SF Union Square</b><br><small style="color:var(--muted)">2026-12-14 조회, 현지 일요일 오후 교통 반영</small></td><td class="n">28분</td><td class="n">11.4마일 (18.3km)</td><td><a href="https://www.google.com/maps/dir/?api=1&amp;origin=970+Hillside+Blvd+Daly+City+CA+94014&amp;destination=Grand+Hyatt+San+Francisco+345+Stockton+St&amp;travelmode=driving" target="_blank" rel="noopener">경로</a></td></tr>
         <tr><td><b>San Francisco Marriott Marquis</b><br><small style="color:var(--muted)">2026-12-15 조회, 현지 월요일 오후 교통 반영</small></td><td class="n">29분</td><td class="n">10.8마일 (17.4km)</td><td><a href="https://www.google.com/maps/dir/?api=1&amp;origin=970+Hillside+Blvd+Daly+City+CA+94014&amp;destination=San+Francisco+Marriott+Marquis+780+Mission+St&amp;travelmode=driving" target="_blank" rel="noopener">경로</a></td></tr>
       </table></div>
-    </div>
+    </details>
   </div>
   <footer class="foot" id="foot"></footer>
 </div>

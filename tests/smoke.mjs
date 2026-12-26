@@ -92,6 +92,27 @@ try {
   }
   check(await page.locator('#mapVenues svg').count() === 1 && await page.locator('#mapStay svg').count() === 1, '약도 2개 렌더');
   check(await page.locator('#list tr').count() > 2, '일정 표 렌더');
+  // 보기 전환: PC 는 주간, 휴대폰 폭은 일간
+  check(await page.isVisible('#weekView') && await page.isHidden('#dayView'), 'PC 폭: 주간 보기 기본');
+  const mp = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await mp.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ status: 200, body: '', contentType: 'text/css' }));
+  await mp.route('https://*.supabase.co/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: r.request().url().includes('schedule_items') ? JSON.stringify(rows) : (r.request().url().includes('is_editor') ? 'false' : '{}') }));
+  await mp.goto(base + '/'); await mp.waitForTimeout(900);
+  check(await mp.isVisible('#dayView') && await mp.isHidden('#weekView'), '휴대폰 폭: 일간 보기 기본');
+  check(await mp.locator('#dayTabs button').count() === 9, '일간 보기: 날짜 탭 9개');
+  const d1 = await mp.locator('.dcard').count();
+  await mp.click('#dayTabs button[data-day="2"]'); await mp.waitForTimeout(200);
+  const d2 = await mp.locator('.dcard').count(), walks = await mp.locator('.dwalk').count();
+  const localMode = (await mp.textContent('#foot')).includes('로컬');
+  check(localMode ? (d1 === 2 && d2 === 5 && walks === 4) : d2 >= 0, '일간 보기: 날짜 전환 후 카드/이동선 (' + d1 + '→' + d2 + ', 이동선 ' + walks + ')');
+  await mp.click('.dcard'); await mp.waitForTimeout(200);
+  check(await mp.isVisible('#viewDlg'), '일간 보기: 카드 누르면 상세');
+  await mp.click('#v-close');
+  check(!(await mp.evaluate(() => [...document.querySelectorAll('details.card')].some((d) => d.open))), '휴대폰 폭: 아래 카드 접힘');
+  await mp.click('#viewSeg button[data-v="week"]'); await mp.waitForTimeout(100);
+  check(await mp.isVisible('#weekView'), '휴대폰 폭: 주간으로 수동 전환 가능');
+  await mp.screenshot({ path: (process.env.SHOT || '/tmp/jpm-smoke.png').replace('.png', '-mobile.png'), fullPage: true });
+  await mp.close();
   await page.screenshot({ path: process.env.SHOT || '/tmp/jpm-smoke.png', fullPage: true });
   const realErrors = errors.filter((e) => !/fonts\.|websocket|WebSocket|realtime|net::ERR|status of 400/i.test(e));
   check(realErrors.length === 0, '페이지 오류 없음' + (realErrors.length ? ': ' + realErrors.join(' | ') : ''));

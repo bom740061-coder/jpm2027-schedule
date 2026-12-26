@@ -14,6 +14,17 @@ const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m %
 const toMin = (s) => { const [a, b] = s.split(':').map(Number); return a * 60 + b; };
 const dayLabel = (i) => DAYS[i].getMonth() + 1 + '/' + DAYS[i].getDate() + ' (' + DOW[DAYS[i].getDay()] + ')';
 const snap = () => JSON.stringify(items.map(({ updatedBy, updatedAt, ...i }) => i));
+const attendees = (it) => { const ls = (it.note || '').split('\n').map((x) => x.trim()).filter((x) => x && !/^참석자.*:$/.test(x)); return /참석자/.test(it.note || '') ? ls.map((x) => x.replace(/^[•\-·]\s*/, '')) : (it.person ? [it.person] : []); };
+/* 샌프란시스코 현지 시각 */
+function sfNow() {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hour12: false }).formatToParts(new Date()).map((p) => [p.type, p.value]));
+  const dayIdx = DAYS.findIndex((d) => d.getFullYear() === +parts.year && d.getMonth() + 1 === +parts.month && d.getDate() === +parts.day);
+  return { dayIdx, min: (+parts.hour % 24) * 60 + +parts.minute };
+}
+const VIEW_KEY = 'jpm2027-view', DAY_KEY = 'jpm2027-day';
+const isNarrow = () => window.matchMedia('(max-width: 760px)').matches;
+let view = (() => { try { const v = localStorage.getItem(VIEW_KEY); if (v === 'week' || v === 'day') return v; } catch (e) { /* ignore */ } return isNarrow() ? 'day' : 'week'; })();
+let selDay = (() => { const t = sfNow().dayIdx; if (t >= 0) return t; try { const v = +localStorage.getItem(DAY_KEY); if (v >= 0 && v < 9) return v; } catch (e) { /* ignore */ } return 1; })();
 const stripMeta = (list) => list.map(({ updatedBy, updatedAt, ...i }) => i);
 
 /* ---------- 알림 ---------- */
@@ -82,6 +93,10 @@ function render() {
       }).join('');
     });
   });
+  const now = sfNow();
+  document.querySelectorAll('.col .nowline').forEach((e) => e.remove());
+  if (now.dayIdx >= 0 && now.min >= START && now.min <= END) { const col = document.querySelector('.col[data-day="' + now.dayIdx + '"]'); if (col) col.insertAdjacentHTML('beforeend', '<div class="nowline" data-t="' + hm(now.min) + '" style="top:' + ((now.min - START) / 15) * PX + 'px"></div>'); }
+  renderDay(w, now);
   renderList(w);
   drawMaps();
   const n = Object.keys(w).length, nm = items.filter((i) => i.type === 'meet').length, nr = items.filter((i) => i.type === 'room').length;
@@ -89,6 +104,55 @@ function render() {
     + (n ? '<span class="pill warn">확인이 필요한 일정 ' + n + '건</span>' : '<span class="pill ok">시간 겹침과 이동 시간 문제 없음</span>')
     + (store.mode === 'supabase' ? '<span class="pill ok live">실시간 공유 중</span>' : '<span class="pill ok">이 브라우저에만 저장 (로컬 모드)</span>');
 }
+/* ---------- 일간 보기 ---------- */
+function renderDay(w, now) {
+  const isToday = now.dayIdx === selDay;
+  $('dayTabs').innerHTML = DAYS.map((d, i) => { const warn = items.some((it) => it.day === i && w[it.id]);
+    return '<button type="button" role="tab" data-day="' + i + '" class="' + (i === selDay ? 'on' : '') + (i === now.dayIdx ? ' today' : '') + '" aria-selected="' + (i === selDay) + '"><small>' + (JPM.includes(i) ? 'JPM' : '') + '</small><b>' + (d.getMonth() + 1) + '/' + d.getDate() + '</b><i>' + DOW[d.getDay()] + (warn ? '<span class="dot"></span>' : '') + '</i></button>'; }).join('');
+  const meets = items.filter((it) => it.type === 'meet' && it.day === selDay).sort((a, b) => a.start - b.start || a.end - b.end);
+  const rooms = items.filter((it) => it.type === 'room' && it.day === selDay).sort((a, b) => a.start - b.start);
+  /* 다음 미팅 카드 */
+  let nx = '';
+  if (isToday) {
+    const next = meets.find((m) => m.end > now.min);
+    if (next) { const v = V[next.venue] || V.tbd, k = meets.indexOf(next), prev = k > 0 ? meets[k - 1] : null, need = prev ? walk(prev.venue, next.venue) : null, left = next.start - now.min;
+      nx = '<div class="daynext"><div class="lab">' + (left > 0 ? '다음 미팅 · ' + left + '분 후' : '진행 중 · ' + (next.end - now.min) + '분 남음') + (need ? ' · 이동 ' + need + '분' : '') + '</div><b>' + esc(next.title) + ' · ' + hm(next.start) + '–' + hm(next.end) + '</b><div class="v">' + esc([v.id === 'tbd' ? '' : v.name, next.place].filter(Boolean).join(' · ') || '장소 미정') + (attendees(next).length ? ' · ' + esc(attendees(next).slice(0, 2).join(', ')) + (attendees(next).length > 2 ? ' 외 ' + (attendees(next).length - 2) + '명' : '') : '') + '</div><div class="go">' + (v.url ? '<a href="' + v.url + '" target="_blank" rel="noopener">지도 열기' + (need ? ' (도보 ' + need + '분)' : '') + '</a>' : '') + '<button type="button" class="sec" data-view-id="' + esc(next.id) + '">상세 보기</button></div></div>'; }
+    else if (meets.length) nx = '<div class="daynext"><div class="lab">오늘 일정 끝</div><b>남은 미팅이 없습니다</b></div>';
+  }
+  $('dayNext').innerHTML = nx;
+  $('dayRooms').innerHTML = rooms.map((r) => { const v = V[r.venue] || V.tbd; return '<span style="--c:' + v.c + '" data-id="' + esc(r.id) + '"><b>' + esc(r.title) + '</b> ' + hm(r.start) + '–' + hm(r.end) + (r.place ? ' · ' + esc(r.place) : '') + '</span>'; }).join('');
+  /* 카드 목록 + 이동 시간 연결선 + 지금 표시 */
+  let h = '', nowDone = !isToday;
+  meets.forEach((m, i) => {
+    if (!nowDone && m.start > now.min) { h += '<div class="dnow" data-t="지금 ' + hm(now.min) + '"></div>'; nowDone = true; }
+    if (i > 0) { const p = meets[i - 1], need = walk(p.venue, m.venue), gap = m.start - p.end;
+      const txt = gap < 0 ? '시간 겹침 ' + (-gap) + '분' : need == null ? '여유 ' + gap + '분' : need === 0 ? '같은 장소 · 여유 ' + gap + '분' : '도보 ' + need + '분 · 여유 ' + gap + '분';
+      h += '<div class="dwalk' + (gap < 0 || (need != null && need > gap) ? ' bad' : '') + '">' + txt + '</div>'; }
+    const v = V[m.venue] || V.tbd, at = attendees(m), room = rooms.find((r) => r.venue === m.venue && r.start <= m.start && r.end >= m.end), ws = w[m.id];
+    h += '<div class="dcard' + (isToday && m.end <= now.min ? ' past' : '') + (ws ? ' bad' : '') + '" tabindex="0" data-id="' + esc(m.id) + '" style="--c:' + v.c + '"><div class="t">' + hm(m.start) + '<br>' + hm(m.end) + '</div><b>' + esc(m.title) + (m.agenda ? '<small>' + esc(m.agenda) + '</small>' : '') + '</b><div class="v">' + esc([v.id === 'tbd' ? '' : (SH[v.id] || v.name), m.place].filter(Boolean).join(' · ') || '장소 미정') + '</div>' + (at.length ? '<div class="p">' + esc(at.join(' · ')) + '</div>' : '') + (ws ? '<span class="w">' + esc(ws.join(' / ')) + '</span>' : '') + (room ? '<span class="rm">' + esc(room.title) + ' 예약 ' + hm(room.start) + '–' + hm(room.end) + '</span>' : '') + '</div>';
+  });
+  if (!nowDone) h += '<div class="dnow" data-t="지금 ' + hm(now.min) + '"></div>';
+  $('dayList').innerHTML = meets.length ? h : '<div class="empty">' + dayLabel(selDay) + ' 에는 미팅이 없습니다.' + (locked ? '' : ' "+ 미팅 추가"로 추가할 수 있습니다.') + '</div>';
+}
+function applyView() {
+  $('dayView').hidden = view !== 'day'; $('weekView').hidden = view !== 'week'; $('editHint').hidden = view !== 'week';
+  document.querySelectorAll('#viewSeg button').forEach((b) => { b.classList.toggle('on', b.dataset.v === view); b.setAttribute('aria-selected', b.dataset.v === view); });
+}
+$('viewSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; try { localStorage.setItem(VIEW_KEY, view); } catch (e2) { /* ignore */ } applyView(); });
+$('dayTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; selDay = +b.dataset.day; try { localStorage.setItem(DAY_KEY, selDay); } catch (e2) { /* ignore */ } render(); });
+$('dayView').addEventListener('click', (e) => {
+  const vb = e.target.closest('[data-view-id]'); if (vb) { const it = items.find((i) => i.id === vb.dataset.viewId); if (it) showView(it); return; }
+  if (e.target.closest('a')) return;
+  const c = e.target.closest('[data-id]'); if (!c) return; const it = items.find((i) => i.id === c.dataset.id); if (!it) return;
+  if (locked) showView(it); else openEditor(it);
+});
+$('dayList').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.id) e.target.click(); });
+/* 화면 폭이 바뀌면 (사용자가 직접 고른 적이 없을 때) 자동 전환 · 아래 카드 접기 */
+function applyNarrow() { const n = isNarrow(); document.querySelectorAll('details.card').forEach((d, i) => { if (!d.dataset.touched) d.open = !n; }); let chosen = null; try { chosen = localStorage.getItem(VIEW_KEY); } catch (e) { /* ignore */ } if (!chosen) { view = n ? 'day' : 'week'; applyView(); } }
+document.querySelectorAll('details.card').forEach((d) => d.addEventListener('toggle', () => { d.dataset.touched = '1'; }));
+window.matchMedia('(max-width: 760px)').addEventListener('change', applyNarrow);
+setInterval(() => { if (sfNow().dayIdx >= 0) render(); }, 60000);
+
 function renderList(w) {
   const s = items.slice().sort((a, b) => a.day - b.day || a.start - b.start);
   $('list').innerHTML = '<tr><th>날짜</th><th>시간</th><th>제목</th><th>Agenda</th><th>장소</th><th>상대 참석자</th></tr>' + s.map((it) => {
@@ -152,7 +216,7 @@ $('grid').addEventListener('click', (e) => { if (!locked) return; const b = e.ta
 /* ---------- 편집 대화상자 ---------- */
 function newItem(type, day, start) {
   const dur = type === 'room' ? 120 : 30; const st = start == null ? 600 : start;
-  openEditor({ id: null, type, day: day == null ? 1 : day, start: st, end: Math.min(END, st + dur), title: '', person: '', venue: type === 'room' ? 'hilton' : 'tbd', place: '', note: '', agenda: '' });
+  openEditor({ id: null, type, day: day == null ? (view === 'day' ? selDay : 1) : day, start: st, end: Math.min(END, st + dur), title: '', person: '', venue: type === 'room' ? 'hilton' : 'tbd', place: '', note: '', agenda: '' });
 }
 function openEditor(it) {
   if (!it) return; editing = it;
@@ -310,7 +374,7 @@ store.auth.onChange(({ canEdit }) => {
 store.onChange((list) => { if (drag) return; items = list; render(); });
 
 /* ---------- 시작 ---------- */
-buildGrid(); renderStatic();
+buildGrid(); renderStatic(); applyView(); applyNarrow();
 try { locked = localStorage.getItem(LOCK_KEY) !== '0'; } catch (e) { /* ignore */ }
 $('foot').textContent = store.mode === 'supabase' ? '변경 사항은 Supabase에 저장되어 모든 사용자에게 실시간으로 반영됩니다.' : '로컬 모드: Supabase 환경 변수가 없어 이 브라우저에만 저장됩니다.';
 store.init().then((list) => { items = list; wasUser = !!store.auth.user(); applyLock(); render(); }).catch((e) => {
