@@ -80,6 +80,12 @@ drop policy if exists "editors read own" on public.editors;
 create policy "editors read own" on public.editors
   for select to authenticated using (lower(email) = lower(coalesce(auth.jwt() ->> 'email', '')));
 
+-- 3-1) API 역할 권한 (프로젝트 설정과 무관하게 동작하도록 명시)
+grant usage on schema public to anon, authenticated;
+grant select on public.schedule_items to anon, authenticated;
+grant insert, update, delete on public.schedule_items to authenticated;
+grant select on public.editors to authenticated;
+
 -- 4) 실시간 동기화 ---------------------------------------------------------
 do $$
 begin
