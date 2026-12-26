@@ -28,7 +28,9 @@
 - Supabase 는 6자 미만 비밀번호 생성을 막으므로 짧은 기본값은 SQL 로 직접 설정한다:
   `update auth.users set encrypted_password = extensions.crypt('<기본값>', extensions.gen_salt('bf')) where email = '...';`
 - 새 편집자 추가 순서(커넥터 사용, 승인 후): ① auth.users 에 계정 생성(이메일 확인됨 상태) → ② `public.editors` 에 (name, email) 등록 → ③ 기본 비밀번호 설정 → ④ 공개 API 로 로그인 확인.
-- 비밀번호 초기화 요청 시에도 같은 SQL 로 기본값으로 되돌린다.
+- 비밀번호 초기화 요청 시에도 같은 SQL 로 기본값으로 되돌리고, 동시에 첫 로그인 강제 변경 플래그를 지운다:
+  `update auth.users set raw_user_meta_data = coalesce(raw_user_meta_data,'{}'::jsonb) - 'pw_set' where email = '...';`
+- 첫 로그인 강제 변경은 `auth.users.raw_user_meta_data.pw_set` 로 판단한다 (true 면 변경 완료). 앱이 비밀번호 변경 시 자동으로 true 로 둔다.
 
 ## 코드 규칙
 - `src/data.js` 의 기본 일정과 `supabase/migrations/20261226000000_init.sql` 의 seed 는 같은 내용을 유지한다.

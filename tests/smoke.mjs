@@ -30,13 +30,25 @@ try {
     { id: 's1', type: 'meet', day_idx: 0, start_min: 930, end_min: 960, title: 'Santen (Yafo)', agenda: 'RZ-004', venue: 'intercon', place: 'Ballroom Table 2', person: 'Rocky Kuroki', note: '참석자:\n• Rocky Kuroki', updated_by: null, updated_at: '2026-12-26T00:00:00Z' },
     { id: 'r1', type: 'room', day_idx: 1, start_min: 480, end_min: 570, title: 'Room 3-935', agenda: '', venue: 'hilton', place: 'Tower 3, 9th FL', person: '', note: '', updated_by: null, updated_at: '2026-12-26T00:00:00Z' },
   ];
-  let restHits = 0;
+  let restHits = 0; let loggedIn = false;
   await page.route('https://*.supabase.co/**', (r) => {
     const u = r.request().url();
     if (u.includes('/rest/v1/schedule_items')) { restHits++; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) }); }
-    if (u.includes('/rest/v1/rpc/is_editor')) return r.fulfill({ status: 200, contentType: 'application/json', body: 'false' });
+    if (u.includes('/rest/v1/rpc/is_editor')) return r.fulfill({ status: 200, contentType: 'application/json', body: loggedIn ? 'true' : 'false' });
+    if (u.includes('/rest/v1/editors')) return r.fulfill({ status: 200, contentType: 'application/json', body: '[{"name":"홍길동"}]' });
     if (u.includes('/rest/v1/rpc/login_email')) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r.request().postDataJSON()?.p_name === '홍길동' ? 'hong@jpm2027.local' : null) });
-    if (u.includes('/auth/v1/token')) return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'invalid_grant', error_description: 'Invalid login credentials', code: 400, msg: 'Invalid login credentials' }) });
+    if (u.includes('/auth/v1/token')) {
+      const body = r.request().postDataJSON() || {};
+      if (body.password === 'okpw') {
+        const now = Math.floor(Date.now() / 1000);
+        const payload = Buffer.from(JSON.stringify({ sub: 'u1', email: 'hong@jpm2027.local', role: 'authenticated', aud: 'authenticated', exp: now + 3600, iat: now })).toString('base64url');
+        const token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.' + payload + '.sig';
+        loggedIn = true;
+        return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access_token: token, token_type: 'bearer', expires_in: 3600, expires_at: now + 3600, refresh_token: 'r', user: { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'hong@jpm2027.local', user_metadata: {}, app_metadata: { provider: 'email' }, created_at: '2026-12-26T00:00:00Z' } }) });
+      }
+      return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'invalid_grant', error_description: 'Invalid login credentials', code: 400, msg: 'Invalid login credentials' }) });
+    }
+    if (u.includes('/auth/v1/user')) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'hong@jpm2027.local', user_metadata: {}, app_metadata: { provider: 'email' }, created_at: '2026-12-26T00:00:00Z' }) });
     if (u.includes('/auth/v1/')) return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     return r.fulfill({ status: 404, body: '' });
   });
@@ -72,6 +84,11 @@ try {
     check(((await page.textContent('#l-err')) || '').includes('등록되지 않은 이름'), 'Supabase 모드: 미등록 이름 오류 표시');
     await page.fill('#l-name', '홍길동'); await page.fill('#l-pw', 'wrong'); await page.click('#l-send'); await page.waitForTimeout(500);
     check(((await page.textContent('#l-err')) || '').includes('비밀번호가 맞지 않습니다'), 'Supabase 모드: 잘못된 비밀번호 오류 표시');
+    await page.fill('#l-pw', 'okpw'); await page.click('#l-send'); await page.waitForTimeout(800);
+    check(await page.isVisible('#pwDlg') && await page.isHidden('#p-cancel'), 'Supabase 모드: 첫 로그인 시 비밀번호 설정 강제 (취소 없음)');
+    check(await page.evaluate(() => document.body.classList.contains('locked')), 'Supabase 모드: 비밀번호 설정 전에는 편집 잠김');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    check(await page.isVisible('#pwDlg'), 'Supabase 모드: Esc 로 닫히지 않음');
   }
   check(await page.locator('#mapVenues svg').count() === 1 && await page.locator('#mapStay svg').count() === 1, '약도 2개 렌더');
   check(await page.locator('#list tr').count() > 2, '일정 표 렌더');

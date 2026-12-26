@@ -43,6 +43,7 @@ function localStore() {
       async signIn() { throw new Error('로컬 모드에서는 로그인이 필요 없습니다.'); },
       async signInWithLink() { throw new Error('로컬 모드에서는 로그인이 필요 없습니다.'); },
       async updatePassword() {},
+      mustChangePassword: () => false,
       async signOut() {},
       onChange() {},
     },
@@ -133,9 +134,12 @@ function supabaseStore() {
         if (error) throw error;
       },
       async updatePassword(password) {
-        const { error } = await sb.auth.updateUser({ password });
+        const { error } = await sb.auth.updateUser({ password, data: { pw_set: true } });
         if (error) throw error;
+        const { data: { session: s2 } } = await sb.auth.getSession(); session = s2;
       },
+      /* 첫 로그인(기본 비밀번호 상태)이면 true */
+      mustChangePassword: () => !!session && session.user?.user_metadata?.pw_set !== true,
       async signOut() { await sb.auth.signOut(); },
       onChange(f) { authCbs.push(f); },
     },

@@ -249,7 +249,7 @@ function drawMaps() {
 /* ---------- 잠금 / 로그인 ---------- */
 const LOCK_KEY = 'jpm2027-lock';
 function applyLock() {
-  if (locked === false && store.auth.enabled && !store.auth.canEdit()) locked = true;
+  if (locked === false && store.auth.enabled && (!store.auth.canEdit() || store.auth.mustChangePassword())) locked = true;
   document.body.classList.toggle('locked', locked);
   $('lock').textContent = locked ? '편집 잠금 해제' : '편집 잠그기';
   const u = store.auth.user();
@@ -262,6 +262,7 @@ $('lock').onclick = () => {
   if (locked && store.auth.enabled) {
     if (!store.auth.user()) { $('l-err').textContent = ''; $('loginDlg').showModal(); $('l-name').focus(); return; }
     if (!store.auth.canEdit()) { toast('이 계정은 편집자 목록에 없습니다. 관리자에게 등록을 요청하십시오.', true); return; }
+    if (store.auth.mustChangePassword()) { openPwDlg(true); return; }
   }
   locked = !locked; try { localStorage.setItem(LOCK_KEY, locked ? '1' : '0'); } catch (e) { /* ignore */ }
   applyLock();
@@ -274,20 +275,33 @@ $('loginForm').addEventListener('submit', async (e) => {
   catch (err) { $('l-err').textContent = /invalid login credentials/i.test(err.message) ? '비밀번호가 맞지 않습니다.' : (err.message || String(err)); }
   finally { $('l-send').disabled = false; }
 });
-$('changePw').onclick = () => { $('p-pw').value = ''; $('p-pw2').value = ''; $('p-err').textContent = ''; $('pwDlg').showModal(); $('p-pw').focus(); };
+let pwForced = false;
+function openPwDlg(forced) {
+  pwForced = !!forced; $('p-pw').value = ''; $('p-pw2').value = ''; $('p-err').textContent = '';
+  $('p-hint').hidden = !forced; $('p-cancel').hidden = !!forced; $('p-head').textContent = forced ? '새 비밀번호 설정' : '비밀번호 변경';
+  if (!$('pwDlg').open) $('pwDlg').showModal(); $('p-pw').focus();
+}
+$('changePw').onclick = () => openPwDlg(false);
 $('p-cancel').onclick = () => $('pwDlg').close();
+$('pwDlg').addEventListener('cancel', (e) => { if (pwForced) e.preventDefault(); });
 $('pwForm').addEventListener('submit', async (e) => {
   e.preventDefault(); const a = $('p-pw').value, b = $('p-pw2').value; $('p-err').textContent = '';
   if (a !== b) { $('p-err').textContent = '두 비밀번호가 서로 다릅니다.'; return; }
+  if (a === '0000') { $('p-err').textContent = '기본 비밀번호와 다른 값을 입력하십시오.'; return; }
   $('p-save').disabled = true;
-  try { await store.auth.updatePassword(a); $('pwDlg').close(); toast('비밀번호를 변경했습니다.'); }
-  catch (err) { $('p-err').textContent = err.message || String(err); }
+  try {
+    await store.auth.updatePassword(a); $('pwDlg').close();
+    if (pwForced) { pwForced = false; locked = false; try { localStorage.setItem(LOCK_KEY, '0'); } catch (e) { /* ignore */ } applyLock(); toast('비밀번호를 설정했습니다. 이제 편집할 수 있습니다.'); }
+    else toast('비밀번호를 변경했습니다.');
+  }
+  catch (err) { $('p-err').textContent = /different from the old/i.test(err.message) ? '기존 비밀번호와 다른 값을 입력하십시오.' : (err.message || String(err)); }
   finally { $('p-save').disabled = false; }
 });
 let wasUser = false;
 store.auth.onChange(({ canEdit }) => {
   const u = store.auth.user();
   if (u && !wasUser) {
+    if (canEdit && store.auth.mustChangePassword()) { applyLock(); openPwDlg(true); wasUser = true; return; }
     if (canEdit) { locked = false; try { localStorage.setItem(LOCK_KEY, '0'); } catch (e) { /* ignore */ } toast('로그인되었습니다. 편집할 수 있습니다.'); }
     else toast('로그인은 되었지만 이 계정은 편집자 목록에 없어 읽기만 가능합니다.', true);
   }
